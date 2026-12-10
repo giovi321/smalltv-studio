@@ -125,7 +125,7 @@ export function validate(theme: unknown, assets: Assets | null = null): string[]
       });
     });
   }
-  if (!Array.isArray(theme.layers) || theme.layers.length > 32) { fail('layers', 'expected an array with at most 32 layers'); return errors; }
+  if (!Array.isArray(theme.layers) || theme.layers.length > 40) { fail('layers', 'expected an array with at most 40 layers'); return errors; }
   const ids = new Set<unknown>();
   theme.layers.forEach((l: unknown, i: number) => {
     const p = 'layers[' + i + ']';

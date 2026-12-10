@@ -79,7 +79,7 @@ function useFileDrop() {
       const packages = files.filter(F.isPackage), images = files.filter(F.isImage);
       if (packages.length === 1 && !images.length) { if (F.confirmReplace()) void F.operation(() => F.openFile(packages[0])); }
       else if (images.length) {
-        if (!S.addLayer(images.length > 1 ? 'animation' : 'image')) { S.notify('This theme already has 32 layers.', true); return; }
+        if (!S.addLayer(images.length > 1 ? 'animation' : 'image')) { S.notify(`This theme already has ${S.MAX_LAYERS} layers.`, true); return; }
         void F.operation(() => F.importAssets(images));
       } else S.notify('Drop a .stheme, a theme.json or PNG / JPEG / WebP images.', true);
     };

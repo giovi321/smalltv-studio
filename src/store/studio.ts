@@ -7,7 +7,7 @@ import { applicable } from '../core/dynamic';
 import type { Sample } from '../core/core';
 import type { Asset, Assets, BindTarget, Binding, DataSource, Layer, LayerType, Project, Rect, Theme } from '../core/types';
 
-export const MAX_LAYERS = 32, MAX_SOURCES = 4, MAX_FIELDS = 8, MAX_ELAPSED = 60000;
+export const MAX_LAYERS = 40, MAX_SOURCES = 4, MAX_FIELDS = 8, MAX_ELAPSED = 60000;
 const HISTORY = 100, MERGE_MS = 700;
 export const labels: Record<LayerType, string> = { text: 'Text', image: 'Image', animation: 'Animation', shape: 'Shape' };
 export type Tab = 'layers' | 'theme' | 'data';
