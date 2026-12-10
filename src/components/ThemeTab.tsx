@@ -56,7 +56,7 @@ export function ThemeTab() {
         <Meter label="Package entries" value={b.entries} max={b.entriesMax} text={b.entries + ' / ' + b.entriesMax} />
         <Meter label="Data sources" value={b.sources} max={b.sourcesMax} text={b.sources + ' / ' + b.sourcesMax} warn={1} />
       </div>
-      <p className="hint">Limits come from the firmware: 16 KiB manifest, 32 layers, 256 package entries, 3 MiB package.</p>
+      <p className="hint">Limits come from the firmware: 16 KiB manifest, 40 layers (32 before firmware 3.17.0), 256 package entries, 3 MiB package.</p>
     </>
   );
 }

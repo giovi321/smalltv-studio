@@ -39,7 +39,7 @@ For development, run `npm run dev` for the hot-reloading editor, and `python3 se
 
 ## Features
 
-- **Layers**: text, image, animation and shape (rectangle, circle, line) layers, up to 32. Thumbnails, drag-and-drop reordering, double-click rename, and editor-only hide/lock flags (never exported).
+- **Layers**: text, image, animation and shape (rectangle, circle, line) layers, up to 40 (firmware 3.17.0 or later; older firmware takes 32). Thumbnails, drag-and-drop reordering, double-click rename, and editor-only hide/lock flags (never exported).
 - **Canvas**: 240×240 live preview with pixel-perfect zoom (Fit, 100–500 %), graduated rulers, pixel grid, smart guides and snapping (hold Alt to bypass), handles for every layer type (resize images, rectangles, circles, line endpoints and text size; Shift keeps the aspect ratio), right-click actions and keyboard nudging.
 - **Inspector**: grouped sections, hex + picker colors, 3×3 text anchor, align-to-screen, clock and data variable chips, aspect-locked resizing (nearest-neighbour, resampled from the original pixels), rounded rectangle corners.
 - **Preview**: 60-second timeline with play, pause and seek, a simulated date and time, and a *Clock synced* switch that shows the device before its first NTP sync, when every clock variable reads `--`.
