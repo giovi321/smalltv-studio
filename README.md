@@ -5,7 +5,7 @@
 <h1 align="center">smalltv-studio</h1>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-WTFPL-blue.svg" alt="License: WTFPL"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg" alt="License: PolyForm Noncommercial 1.0.0"></a>
   <a href="https://github.com/giovi321/smalltv-mod"><img src="https://img.shields.io/badge/firmware-smalltv--mod-22c55e" alt="Firmware: smalltv-mod"></a>
 </p>
 
@@ -118,4 +118,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[WTFPL](LICENSE).
+[PolyForm Noncommercial 1.0.0](LICENSE), from release v0.2.0. The editor is free for personal use, hobby projects, learning, research and non-profit organisations: you can read, change, build and share it for any of those. Commercial use, for example bundling it into a paid product or service, needs a separate license; open an issue to ask.
+
+- Releases up to and including v0.1.1 stay under the WTFPL. Nothing already published is taken back
+- A commercial license never covers a contributor's code without that contributor's written agreement
+- Third-party code and data keep their own licenses
+
+The change was announced in [smalltv-studio #17](https://github.com/giovi321/smalltv-studio/issues/17).

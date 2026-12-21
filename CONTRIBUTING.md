@@ -46,4 +46,4 @@ The reason is compatibility. If the editor and the firmware disagree on the form
 
 ## License
 
-Contributions are released under the WTFPL, the same license as the rest of the repo.
+Contributions are accepted under the [PolyForm Noncommercial License 1.0.0](LICENSE), the same license as the rest of the repo. By opening a pull request you agree to license your contribution under it. A commercial license never covers your code without your written agreement.
