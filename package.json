@@ -1,7 +1,7 @@
 {
   "name": "smalltv-studio",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Offline theme editor for smalltv-mod .stheme clock faces",
   "license": "PolyForm-Noncommercial-1.0.0",
   "repository": {
