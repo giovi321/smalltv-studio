@@ -11,7 +11,7 @@ export const MAX_PACKAGE = 3 * 1024 * 1024, MAX_ENTRIES = 256, MAX_MANIFEST = 16
 export const anchors: readonly Anchor[] = ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-export const tokens = ['HH', 'hh', 'MM', 'SS', 'DD', 'MON', 'MONTH', 'WD', 'WEEKDAY', 'YYYY'] as const;
+export const tokens = ['HH', 'hh', 'AMPM', 'MM', 'SS', 'DD', 'MON', 'MONTH', 'WD', 'WEEKDAY', 'YYYY'] as const;
 
 export const idOK = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{1,48}$/.test(s);
 export const pathOK = (s: unknown): s is string =>
@@ -137,7 +137,8 @@ export function validate(theme: unknown, assets: Assets | null = null): string[]
     const allowed = ['id', 'type', 'x', 'y', 'scroll', 'bind'];
     if (o.type === 'text') {
       allowed.push('anchor', 'value', 'size', 'color'); string(o, 'value', p, 128); number(o, 'size', p, 8, 96); checkColor(o, 'color', p);
-      if (!validText(o.value, fields)) fail(p + '.value', 'use printable ASCII and supported clock variables');
+      if (theme.spec !== 2 && typeof o.value === 'string' && o.value.includes('{AMPM}')) fail(p + '.value', '{AMPM} requires Spec 2');
+      else if (!validText(o.value, fields)) fail(p + '.value', 'use printable ASCII and supported clock variables');
       if (o.anchor != null && !anchors.includes(o.anchor)) fail(p + '.anchor', 'unsupported anchor');
     } else if (o.type === 'image' || o.type === 'animation') {
       allowed.push('source'); string(o, 'source', p, 110);
@@ -355,7 +356,7 @@ export function expand(value: string, time: Date | null, data: Sample = {}): str
   if (!time) return value.replace(/\{([^}]+)\}/g, (_, key: string) => data[key] ?? '--');
   const pad = (n: number) => String(n).padStart(2, '0'), h = time.getUTCHours(), month = months[time.getUTCMonth()], day = days[time.getUTCDay()];
   const values: Record<string, string> = {
-    HH: pad(h), hh: pad(h % 12 || 12), MM: pad(time.getUTCMinutes()), SS: pad(time.getUTCSeconds()), DD: pad(time.getUTCDate()),
+    HH: pad(h), hh: pad(h % 12 || 12), AMPM: h < 12 ? 'AM' : 'PM', MM: pad(time.getUTCMinutes()), SS: pad(time.getUTCSeconds()), DD: pad(time.getUTCDate()),
     MON: month.slice(0, 3), MONTH: month, WD: day.slice(0, 3), WEEKDAY: day, YYYY: String(time.getUTCFullYear()).padStart(4, '0'),
   };
   return value.replace(/\{([^}]+)\}/g, (_, key: string) => values[key] ?? data[key] ?? '--');

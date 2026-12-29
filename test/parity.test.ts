@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as C from '../src/core/core';
 import { sourceFiles } from '../src/core/source';
+import { variantFiles } from '../src/core/variants';
+import { clockProject } from './variants';
 import type { Theme } from '../src/core/types';
 
 const firmware = process.env.SMALLTV_MOD;
@@ -92,6 +94,21 @@ const mutations: Mutation[] = [
 ];
 
 describe.skipIf(!firmware)('parity with the firmware renderer', () => {
+  it('validates every exported combination, including all 16 at the limits', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'smalltv-variants-')), project = clockProject();
+    for (const count of [4, 16]) {
+      if (count === 16) for (const o of project.options!) o.choices.push({ value: 'a', label: 'A' }, { value: 'b', label: 'B' });
+      const files = variantFiles(project, new Map());
+      expect(files.length).toBe(count);
+      for (const [name, bytes] of files) {
+        const path = join(dir, name);
+        writeFileSync(path, bytes);
+        const info = JSON.parse(execFileSync(native(), ['validate', path], { encoding: 'utf8' }));
+        expect(info.id + '.stheme').toBe(name);
+        if (count === 4) compare(info.id, bytes, { 'weather.temp': name.includes('celsius') ? '20' : '68' });
+      }
+    }
+  }, 120000);
   it('accepts and rejects the same manifests', () => {
     const dir = mkdtempSync(join(tmpdir(), 'smalltv-validate-')), file = join(dir, 'theme.json');
     const firmwareError = (t: Theme) => {

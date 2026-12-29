@@ -1,17 +1,19 @@
 /* Right panel: properties of the selected layer, and the problems that block exporting. */
 import { useMemo, useRef, useState } from 'react';
 import * as C from '../core/core';
+import { shown } from '../core/variants';
 import { textPixelWidth } from '../core/dynamic';
 import type { AnimationLayer, Assets, ImageLayer, Layer, Scroll, ShapeKind, ShapeLayer, TextLayer } from '../core/types';
 import * as F from '../lib/files';
 import * as S from '../store/studio';
 import { useStudio } from '../store/studio';
+import { OptionRule } from './Options';
 import { BindingsSection } from './Bindings';
 import { Check, ColorInput, Field, NumberInput, Section, Segmented } from './controls';
 import { Icon } from './Icon';
 
 const TOKEN_HELP: Record<string, string> = {
-  HH: 'Hour, 00–23', hh: 'Hour, 01–12', MM: 'Minute, 00–59', SS: 'Second, 00–59', DD: 'Day of month, 01–31',
+  HH: 'Hour, 00–23', hh: 'Hour, 01–12', AMPM: 'AM or PM (Spec 2)', MM: 'Minute, 00–59', SS: 'Second, 00–59', DD: 'Day of month, 01–31',
   MON: 'Month, abbreviated', MONTH: 'Month, full name', WD: 'Weekday, abbreviated', WEEKDAY: 'Weekday, full name', YYYY: 'Year',
 };
 const ALIGN: readonly [S.Edge, string][] = [['left', 'Align left'], ['hcenter', 'Center horizontally'], ['right', 'Align right'], ['top', 'Align top'], ['vcenter', 'Center vertically'], ['bottom', 'Align bottom']];
@@ -23,6 +25,7 @@ function editLayer<T extends Layer>(fn: (l: T) => void, key = '') {
 }
 
 function LayerSection({ layer, index }: { layer: Layer; index: number }) {
+  const included = useStudio(s => shown(layer, s.theme.options, s.picks));
   const hidden = useStudio(s => s.hidden.has(layer.id)), locked = useStudio(s => s.locked.has(layer.id));
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
@@ -38,7 +41,8 @@ function LayerSection({ layer, index }: { layer: Layer; index: number }) {
           onChange={e => setDraft(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); }} />
       </Field>
       <div className="btn-row">
-        <button type="button" className={'small' + (hidden ? ' active' : '')} aria-pressed={hidden} onClick={() => S.toggleHidden(index)}><Icon name={hidden ? 'eye-off' : 'eye'} />{hidden ? 'Hidden' : 'Visible'}</button>
+        {included ? <button type="button" className={'small' + (hidden ? ' active' : '')} aria-pressed={hidden} onClick={() => S.toggleHidden(index)}><Icon name={hidden ? 'eye-off' : 'eye'} />{hidden ? 'Hidden' : 'Visible'}</button>
+          : <span className="hint">Excluded from this variant</span>}
         <button type="button" className={'small' + (locked ? ' active' : '')} aria-pressed={locked} onClick={() => S.toggleLocked(index)}><Icon name={locked ? 'lock' : 'unlock'} />{locked ? 'Locked' : 'Unlocked'}</button>
       </div>
     </Section>
@@ -68,6 +72,7 @@ function PositionSection({ layer }: { layer: Layer }) {
 function TextSections({ layer }: { layer: TextLayer }) {
   const input = useRef<HTMLInputElement>(null);
   const sample = useStudio(s => s.sample), time = new Date(useStudio(s => s.baseTime));
+  const spec = useStudio(s => s.theme.spec);
   const names = C.dataFields({ data: useStudio(s => s.theme.data) });
   const bad = /[^\x20-\x7e]/.test(layer.value);
   const insert = (token: string) => {
@@ -88,7 +93,7 @@ function TextSections({ layer }: { layer: TextLayer }) {
         </span>
         <div className="eyebrow">Insert clock variable</div>
         <div className="chip-row">
-          {C.tokens.map(t => <button key={t} type="button" className="chip mono" title={TOKEN_HELP[t] + ' · now: ' + C.expand('{' + t + '}', time, sample)} onClick={() => insert(t)}>{'{' + t + '}'}</button>)}
+          {C.tokens.filter(t => t !== 'AMPM' || spec === 2).map(t => <button key={t} type="button" className="chip mono" title={TOKEN_HELP[t] + ' · now: ' + C.expand('{' + t + '}', time, sample)} onClick={() => insert(t)}>{'{' + t + '}'}</button>)}
         </div>
         {names.length ? (
           <>
@@ -297,6 +302,7 @@ export function Inspector() {
         ) : (
           <div key={index + ':' + layer.type}>
             <LayerSection layer={layer} index={index} />
+            <OptionRule layer={layer} />
             <PositionSection layer={layer} />
             {layer.type === 'text' ? <TextSections layer={layer} /> : layer.type === 'shape' ? <ShapeSections layer={layer} /> : <AssetSections layer={layer} />}
             <BindingsSection layer={layer} index={index} />

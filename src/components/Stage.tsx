@@ -6,6 +6,7 @@ import * as S from '../store/studio';
 import { useStudio, type StudioState } from '../store/studio';
 import { openContextMenu } from './ContextMenu';
 import { Icon } from './Icon';
+import { VariantPicker } from './Options';
 import { Playback } from './Playback';
 
 const RULER = 18, ACCENT = '#c4ee83', GUIDE = '#ff6fb5', HANDLE = 8, SNAP_PX = 6;
@@ -38,7 +39,7 @@ function allHandles(l: Layer, r: Rect): Handle[] {
   return [{ key: 'p1', x: l.x, y: l.y, cursor: 'crosshair' }, { key: 'p2', x: l.x2 ?? l.x, y: l.y2 ?? l.y, cursor: 'crosshair' }];
 }
 function hits(s: StudioState, l: Layer, p: Point, scale: number) {
-  if (s.hidden.has(l.id)) return false;
+  if (!S.visible(s, l)) return false;
   if (l.type === 'shape' && l.shape === 'line') {
     const dx = (l.x2 ?? l.x) - l.x, dy = (l.y2 ?? l.y) - l.y, len = dx * dx + dy * dy, t = len ? clamp(((p.x - l.x) * dx + (p.y - l.y) * dy) / len, 0, 1) : 0;
     return Math.hypot(p.x - (l.x + t * dx), p.y - (l.y + t * dy)) <= Math.max(4 / scale, (l.strokeWidth ?? 1) / 2 + 1);
@@ -56,7 +57,7 @@ function hitLayer(s: StudioState, p: Point, scale: number) {
 function snapTargets(s: StudioState, skip: number) {
   const xs = [0, 120, 240], ys = [0, 120, 240];
   s.theme.layers.forEach((l, i) => {
-    if (i === skip || s.hidden.has(l.id)) return;
+    if (i === skip || !S.visible(s, l)) return;
     const r = S.layerBounds(l, s);
     xs.push(r.x, r.x + r.w / 2, r.x + r.w); ys.push(r.y, r.y + r.h / 2, r.y + r.h);
   });
@@ -82,12 +83,12 @@ function drawOverlay(g: CanvasRenderingContext2D, canvas: HTMLCanvasElement, s: 
     g.fillStyle = 'rgba(196,238,131,.22)'; g.fillRect(120 - px / 2, 0, px, 240); g.fillRect(0, 120 - px / 2, 240, px);
   }
   const hovered = s.theme.layers[hover];
-  if (hovered && hover !== s.selected) {
+  if (hovered && S.visible(s, hovered) && hover !== s.selected) {
     const r = S.layerBounds(hovered, s);
     g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = px; g.strokeRect(r.x, r.y, r.w, r.h);
   }
   const l = S.selectedLayer(s);
-  if (l && !s.hidden.has(l.id)) {
+  if (l && S.visible(s, l)) {
     const r = S.layerBounds(l, s), locked = s.locked.has(l.id);
     g.lineWidth = px; g.strokeStyle = locked ? '#9aa4b2' : ACCENT;
     g.setLineDash(locked ? [] : [4 * px, 3 * px]); g.strokeRect(r.x, r.y, r.w, r.h); g.setLineDash([]);
@@ -158,7 +159,7 @@ export function Stage() {
   /* Pixels: redrawn whenever anything the renderer reads changes. Keeps the last valid frame while a field is incomplete. */
   useEffect(() => {
     try { preview.current?.getContext('2d')!.putImageData(new ImageData(S.renderFrame(s), 240, 240), 0, 0); } catch { /* keep the last valid frame */ }
-  }, [s.theme, s.assets, s.hidden, s.sample, s.baseTime, s.synced, s.elapsed]);
+  }, [s.current, s.assets, s.hidden, s.sample, s.baseTime, s.synced, s.elapsed]);
   useEffect(() => {
     const c = overlay.current; if (!c) return;
     const size = Math.round(240 * scale * dpr());
@@ -166,7 +167,7 @@ export function Stage() {
     drawOverlay(c.getContext('2d')!, c, s, scale, hover, guides);
   });
   useEffect(() => {
-    const l = S.selectedLayer(s), selection = l && !s.hidden.has(l.id) ? S.layerBounds(l, s) : null;
+    const l = S.selectedLayer(s), selection = l && S.visible(s, l) ? S.layerBounds(l, s) : null;
     for (const [c, horizontal] of [[rulerX.current, true], [rulerY.current, false]] as const) {
       if (!c) continue;
       const long = Math.round(240 * scale * dpr()), short = Math.round(RULER * dpr());
@@ -194,6 +195,7 @@ export function Stage() {
   };
   const intPoint = (p: Point) => ({ x: Math.floor(p.x), y: Math.floor(p.y) });
   const handleAt = (st: StudioState, l: Layer, p: Point) => {
+    if (!S.visible(st, l)) return null;
     const tol = (HANDLE + 2) / scale;
     return handlesOf(l, S.layerBounds(l, st)).find(h => Math.abs(p.x - h.x) <= tol && Math.abs(p.y - h.y) <= tol) ?? null;
   };
@@ -292,6 +294,7 @@ export function Stage() {
         </div>
       </div>
 
+      <VariantPicker />
       <div className="stage-area" ref={area}>
         <div className="stage-frame">
           <div className="ruler-corner" />

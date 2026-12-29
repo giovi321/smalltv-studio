@@ -5,6 +5,7 @@ import { Menu, MenuItem } from './controls';
 import { Icon } from './Icon';
 
 export function TopBar({ onSend }: { onSend: () => void }) {
+  const hasOptions = useStudio(s => !!s.theme.options?.length);
   const canUndo = useStudio(s => s.history.length > 0), canRedo = useStudio(s => s.future.length > 0);
   const busy = useStudio(s => s.busy), ready = useStudio(s => s.problems.length === 0);
   return (
@@ -33,7 +34,7 @@ export function TopBar({ onSend }: { onSend: () => void }) {
 
         <Menu summary={<><Icon name="upload" />Import<Icon name="chevron" className="icon caret" /></>}>
           <MenuItem title="Package or manifest" detail=".stheme or theme.json" onClick={F.openPackageDialog} />
-          <MenuItem title="Source folder" detail="theme.json with its images" onClick={F.openFolderDialog} />
+          <MenuItem title="Source folder" detail="theme.json or studio.json with its images" onClick={F.openFolderDialog} />
         </Menu>
 
         <button type="button" title="Install the theme on your SmallTV over the network" disabled={busy || !ready} onClick={onSend}>
@@ -43,6 +44,10 @@ export function TopBar({ onSend }: { onSend: () => void }) {
         <div className="split">
           <button type="button" className="primary" disabled={busy || !ready} onClick={F.exportPackage}><Icon name="download" />Export .stheme</button>
           <Menu end summaryClass="button primary" label="More export options" summary={<Icon name="chevron" className="icon caret" />}>
+            {hasOptions && <>
+              <MenuItem title="All variants" detail="One .stheme per combination, as a .zip" onClick={F.exportVariants} />
+              <MenuItem title="Studio project" detail="Keep options, rules and images for editing" onClick={() => void F.operation(F.exportProject)} />
+            </>}
             <MenuItem title="Source folder" detail="theme.json and PNG images, as a .zip" onClick={() => void F.exportSource()} />
             <MenuItem title="Manifest only" detail="theme.json, without images" onClick={F.saveManifest} />
             <MenuItem title="Preview image" detail="240 × 240 PNG of the current frame" onClick={F.savePreview} />

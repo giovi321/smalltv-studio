@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import * as C from '../core/core';
+import { shown } from '../core/variants';
 import type { Asset, Assets, Layer, LayerType } from '../core/types';
 import * as F from '../lib/files';
 import * as S from '../store/studio';
@@ -96,7 +97,8 @@ function LayerRow({ layer, index, dragFrom, drop, setDrag, setDrop }: {
     </button>
   );
   const half = (e: DragEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; };
-  const cls = ['layer', selected && 'selected', hidden && 'is-hidden', locked && 'is-locked', dragFrom === index && 'dragging',
+  const included = useStudio(s => shown(layer, s.theme.options, s.picks));
+  const cls = ['layer', selected && 'selected', (hidden || !included) && 'is-hidden', locked && 'is-locked', dragFrom === index && 'dragging',
     drop?.index === index && (drop.above ? 'drop-above' : 'drop-below')].filter(Boolean).join(' ');
   return (
     <div
@@ -123,7 +125,7 @@ function LayerRow({ layer, index, dragFrom, drop, setDrag, setDrop }: {
           <span className="layer-sub">{subtitle(layer)}</span>
         </span>
       </button>
-      {flag(hidden, 'eye-off', 'eye', hidden ? 'Show layer in preview' : 'Hide layer in preview', S.toggleHidden)}
+      {!included ? <span title="Excluded from this variant"><Icon name="eye-off" /></span> : flag(hidden, 'eye-off', 'eye', hidden ? 'Show layer in preview' : 'Hide layer in preview', S.toggleHidden)}
       {flag(locked, 'lock', 'unlock', locked ? 'Unlock layer' : 'Lock layer', S.toggleLocked)}
     </div>
   );
@@ -149,7 +151,7 @@ export function LayersTab() {
           <LayerRow key={l.id + ':' + i} layer={l} index={i} dragFrom={dragFrom} drop={drop} setDrag={setDrag} setDrop={setDrop} />
         ))}
       </div>
-      {flagged && <p className="note">Hidden and locked layers only affect this editor. Hidden layers are still exported.</p>}
+      {flagged && <p className="note">The eye and lock buttons only affect the editor. Variant visibility controls which layers are exported.</p>}
       <div className="add-block">
         <div className="eyebrow">Add layer</div>
         <div className="add-buttons">

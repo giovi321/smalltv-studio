@@ -19,8 +19,28 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      # The firmware parity tests are skipped here: they need a smalltv-mod checkout (SMALLTV_MOD).
+      # Host-side validator and renderer only. No board toolchain or firmware build.
+      - uses: actions/checkout@v7
+        with:
+          repository: giovi321/smalltv-mod
+          ref: v3.28.1
+          path: firmware
+      - uses: actions/checkout@v7
+        with:
+          repository: bblanchon/ArduinoJson
+          ref: v7.4.3
+          path: ArduinoJson
+      - uses: actions/checkout@v7
+        with:
+          repository: moononournation/Arduino_GFX
+          ref: v1.6.9
+          path: Arduino_GFX
+      - run: python3 -m pip install -r firmware/tools/requirements-theme.txt
       - run: npm test
+        env:
+          SMALLTV_MOD: firmware
+          SMALLTV_ARDUINOJSON_INCLUDE: ${{ github.workspace }}/ArduinoJson/src
+          SMALLTV_GFX_INCLUDE: ${{ github.workspace }}/Arduino_GFX/src
       - run: npm run build
       - uses: actions/upload-artifact@v7
         with:
