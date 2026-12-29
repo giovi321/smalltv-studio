@@ -54,6 +54,17 @@ For development, run `npm run dev` for the hot-reloading editor, and `python3 se
 
 Press `?` in the editor for the keyboard shortcuts.
 
+## Theme variants
+
+One Studio project can export up to 16 ordinary themes. For example, to offer a 12 or 24 hour clock and a choice of temperature units:
+
+1. Under **Theme → Options**, click **Add option** twice. Edit the suggested Clock and Temperature options as needed. Each option has an ID, a name and up to four choices. Labels appear in the preview selectors and in the theme name on the TV (for example, `Weather 24 hours, Celsius`). Values go into theme IDs, URLs and file names.
+2. Select **Spec 2** for `{AMPM}`. Create two text layers with `{HH}:{MM}` and `{hh}:{MM} {AMPM}`. In **Variant visibility**, select **Clock** and check the matching choice on each layer. Other layers appear in every variant by default.
+3. In **Data**, use `temperature_unit={option.unit}` in a URL that accepts `celsius` and `fahrenheit`. Each resolved URL must fit in 200 bytes. Changing the unit selects a different URL. Fetch or enter a new preview value for that URL.
+4. Pick a combination above the preview. **Export .stheme**, **Send to TV**, the manifest and the source folder all use that combination. **All variants** in the export menu downloads a ZIP containing every combination. A base ID of `weather` gives IDs such as `weather-12-celsius`. Keep the full IDs within 48 characters.
+
+To keep the editable options, choose **Studio project** in the export menu. Unzip it and reopen the folder with **Import → Source folder**. Its `studio.json` holds the options and layer rules. Each exported `.stheme` contains only the selected layers, their assets and the resolved URLs. To switch choices on the device, install the corresponding file.
+
 ## Theme format
 
 The `.stheme` format is defined by the smalltv-mod firmware and its packing and validation tools. The format is documented on the [theme clocks page](https://giovi321.github.io/smalltv-mod/features/themes/) of the smalltv-mod docs. A package built here has to pass that validator unchanged, so a theme that the editor accepts also installs on the device.
@@ -77,7 +88,7 @@ npm run typecheck      # both also run in CI on every pull request
 
 The core is checked against the firmware package format, including data sources and the example packages: they must unpack and pack back byte for byte.
 
-With a smalltv-mod checkout next to this one, the parity tests also build the firmware's native theme tool and compare the two implementations directly: every preview frame must match the C++ renderer pixel for pixel (examples, scrolling, rounded corners, bindings), a set of broken manifests must be rejected by both, on the same field, and exported source folders must rebuild into byte-identical packages with the firmware's packer.
+CI runs the parity tests against smalltv-mod v3.28.1, including native validation of every combination of the example options and all 16 combinations at the limits. With a smalltv-mod checkout next to this one, the parity tests also build the firmware's native theme tool and compare the two implementations directly: every preview frame must match the C++ renderer pixel for pixel (examples, scrolling, rounded corners, bindings), a set of broken manifests must be rejected by both, on the same field, and exported source folders must rebuild into byte-identical packages with the firmware's packer.
 
 ```sh
 SMALLTV_MOD=../smalltv-mod npm test

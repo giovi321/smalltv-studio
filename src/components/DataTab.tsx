@@ -1,29 +1,9 @@
 import { useState } from 'react';
-import * as C from '../core/core';
 import type { DataField, DataSource } from '../core/types';
 import * as S from '../store/studio';
 import { useStudio } from '../store/studio';
-import { Check, Field, NumberInput } from './controls';
+import { Check, Field, IdInput, NumberInput } from './controls';
 import { Icon } from './Icon';
-
-/* An ID input that commits on blur/Enter, so a half-typed ID never renames variables. */
-function IdInput({ value, taken, what, maxLength, label, onCommit }: {
-  value: string; taken: string[]; what: 'Source' | 'Field'; maxLength: number; label: string; onCommit: (next: string) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    const next = (draft ?? value).trim();
-    setDraft(null);
-    if (next === value) return;
-    if (!C.idOK(next) || next.includes('.')) { S.notify(what + ' IDs use letters, digits, - or _ (max 24–32 characters, no dots).', true); return; }
-    if (taken.includes(next)) { S.notify('This ' + what.toLowerCase() + ' ID is already used.', true); return; }
-    onCommit(next);
-  };
-  return (
-    <input value={draft ?? value} maxLength={maxLength} spellCheck={false} aria-label={label} autoComplete="off"
-      onChange={e => setDraft(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); }} />
-  );
-}
 
 function FieldRow({ source, i, field, j }: { source: DataSource; i: number; field: DataField; j: number }) {
   const key = source.id + '.' + field.id, sample = useStudio(s => s.sample[key] ?? '');
@@ -51,6 +31,8 @@ function FieldRow({ source, i, field, j }: { source: DataSource; i: number; fiel
 }
 
 function SourceCard({ source, i }: { source: DataSource; i: number }) {
+  const options = useStudio(s => s.theme.options);
+  const url = useStudio(s => s.current.data?.[i].url);
   const others = (useStudio(s => s.theme.data) ?? []).filter(o => o !== source).map(o => o.id);
   const [fetching, setFetching] = useState(false);
   const https = /^https:/i.test(source.url);
@@ -79,12 +61,20 @@ function SourceCard({ source, i }: { source: DataSource; i: number }) {
         </Field>
       </div>
       <Field label="JSON URL">
-        <input value={source.url} maxLength={200} spellCheck={false} placeholder="https://example.com/data.json" aria-label="JSON URL" autoComplete="off"
+        <input value={source.url} maxLength={options?.length ? undefined : 200} spellCheck={false} placeholder="https://example.com/data.json" aria-label="JSON URL" autoComplete="off"
           onChange={e => {
             const v = e.target.value;
             S.edit(d => { const s = d.theme.data![i]; s.url = v; if (/^https:/i.test(v) && s.insecureTls == null) s.insecureTls = true; }, 'data:' + i + ':url');
           }} />
       </Field>
+      {options?.length ? <>
+        <div className="chip-row">{options.map(o => {
+          const token = '{option.' + o.id + '}';
+          return <button key={o.id} type="button" className="chip mono data" title="Append to URL"
+            onClick={() => S.edit(d => { d.theme.data![i].url += token; })}>{token}</button>;
+        })}</div>
+        <span className="hint">Preview URL <code>{url}</code></span>
+      </> : null}
       {https && (
         <div className="tls-row">
           <Check label="Accept an unverified HTTPS certificate" checked={source.insecureTls === true}

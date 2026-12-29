@@ -1,5 +1,7 @@
 /* Small form controls shared by the side panels and the inspector. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import * as C from '../core/core';
+import { notify } from '../store/studio';
 import { Icon, type IconName } from './Icon';
 
 export function Field({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
@@ -117,4 +119,23 @@ export function Menu({ summary, summaryClass = 'button', label, end = false, chi
 }
 export function MenuItem({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
   return <button type="button" onClick={onClick}><b>{title}</b><small>{detail}</small></button>;
+}
+
+/* An ID input that commits on blur/Enter, so a half-typed ID never renames variables. */
+export function IdInput({ value, taken, what, maxLength, label, onCommit }: {
+  value: string; taken: string[]; what: 'Source' | 'Field' | 'Option' | 'Choice'; maxLength: number; label: string; onCommit: (next: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    const next = (draft ?? value).trim();
+    setDraft(null);
+    if (next === value) return;
+    if (!C.idOK(next) || next.includes('.')) { notify(what + ' IDs use letters, digits, - or _ (max ' + maxLength + ' characters).', true); return; }
+    if (taken.includes(next)) { notify('This ' + what.toLowerCase() + ' ID is already used.', true); return; }
+    onCommit(next);
+  };
+  return (
+    <input value={draft ?? value} maxLength={maxLength} spellCheck={false} aria-label={label} autoComplete="off"
+      onChange={e => setDraft(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); }} />
+  );
 }

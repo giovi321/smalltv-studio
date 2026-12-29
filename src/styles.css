@@ -423,3 +423,9 @@ body.dropping::after {
 .installed-copy .badge { font-style: normal; padding: 2px 6px; }
 .installed-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .icon.spin { animation: spin 1s linear infinite; }
+
+/* Studio options */
+.choice-row { display: grid; grid-template-columns: 1fr 1.25fr auto; align-items: end; gap: 6px; }
+.variant-picker { display: flex; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.variant-picker .field { flex: 1; max-width: 240px; overflow-wrap: anywhere; }
+.source-card code, .property-section .check { overflow-wrap: anywhere; }

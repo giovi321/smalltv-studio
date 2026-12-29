@@ -3,6 +3,7 @@
  */
 import { create } from 'zustand';
 import * as C from '../core/core';
+import { shown, variant, variants, type StudioLayer, type StudioTheme } from '../core/variants';
 import { applicable } from '../core/dynamic';
 import type { Sample } from '../core/core';
 import type { Asset, Assets, BindTarget, Binding, DataSource, Layer, LayerType, Project, Rect, Theme } from '../core/types';
@@ -12,11 +13,11 @@ const HISTORY = 100, MERGE_MS = 700;
 export const labels: Record<LayerType, string> = { text: 'Text', image: 'Image', animation: 'Animation', shape: 'Shape' };
 export type Tab = 'layers' | 'theme' | 'data';
 
-interface Snapshot { theme: Theme; assets: Assets; selected: number }
-export interface Draft { theme: Theme; assets: Assets; selected: number; sample: Sample }
+interface Snapshot { theme: StudioTheme; assets: Assets; selected: number; picks: number[] }
+export interface Draft extends Snapshot { sample: Sample }
 
 export interface StudioState {
-  theme: Theme;
+  theme: StudioTheme;
   assets: Assets;
   selected: number;
   dirty: boolean;
@@ -24,6 +25,8 @@ export interface StudioState {
   hidden: ReadonlySet<string>;   // editor-only view flags, never exported
   locked: ReadonlySet<string>;
   sample: Sample;                // "source.field" -> preview-only value
+  picks: number[];
+  current: Theme;
   problems: string[];
   packed: Uint8Array<ArrayBuffer> | null;
   history: Snapshot[];
@@ -39,13 +42,32 @@ export interface StudioState {
 }
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
-function analyze(theme: Theme, assets: Assets) {
-  const problems = C.validate(theme, assets);
+function analyze(theme: StudioTheme, assets: Assets, selection: number[] = []) {
+  const picks = (theme.options ?? []).map((o, i) => o.choices[selection[i]] ? selection[i] : 0);
+  const current = variant(theme, picks);
+  const problems = C.validate(current, assets).map(message => {
+    if (theme === current) return message;
+    return message.replace(/^layers\[(\d+)\]/, (_, i) => 'layers[' + theme.layers.findIndex(l => l.id === current.layers[i].id) + ']');
+  });
+  if (!problems.length && (theme.options?.length || theme.data?.some(s => s.url.includes('{option.')))) {
+    try { variants(theme, assets); } catch (error) { problems.push((error as Error).message); }
+  }
   let packed: Uint8Array<ArrayBuffer> | null = null;
   if (!problems.length) {
-    try { packed = C.pack(theme, assets); } catch (error) { problems.push((error as Error).message); }
+    try { packed = C.pack(current, assets); } catch (error) { problems.push((error as Error).message); }
   }
-  return { problems, packed };
+  return { problems, packed, current, picks };
+}
+/* Keep samples for unchanged sources, even when an option or its label was renamed. */
+function analyzeChange(s: StudioState, theme: StudioTheme, assets: Assets, picks = s.picks, previous = s.sample) {
+  const next = analyze(theme, assets, picks);
+  if (!theme.options?.length && !s.theme.options?.length) return { ...next, sample: previous };
+  const sample = { ...previous };
+  for (const source of next.current.data ?? []) {
+    const old = s.current.data?.find(o => o.id === source.id);
+    if (old && old.url !== source.url) for (const f of source.fields) delete sample[source.id + '.' + f.id];
+  }
+  return { ...next, sample };
 }
 export function blankProject(): Project {
   return {
@@ -91,7 +113,7 @@ export function layerDimensions(l: Layer, assets: Assets = get().assets): { widt
   return { width: 0, height: 0 };
 }
 export function renderFrame(s: StudioState = get()) {
-  const theme = { ...s.theme, layers: s.theme.layers.filter(l => !s.hidden.has(l.id)) };
+  const theme = { ...s.current, layers: s.current.layers.filter(l => !s.hidden.has(l.id)) };
   return C.render(theme, s.assets, deviceTime(s), Math.floor(s.elapsed), s.sample);
 }
 export function budget(theme: Theme, packed: Uint8Array | null) {
@@ -110,7 +132,7 @@ export function notify(message: string, error = false) { set({ notice: { message
 
 /* ---------- history ---------- */
 let mergeKey = '', mergeAt = 0;
-const snapshot = (s: StudioState = get()): Snapshot => ({ theme: s.theme, assets: s.assets, selected: s.selected });
+const snapshot = (s: StudioState = get()): Snapshot => ({ theme: s.theme, assets: s.assets, selected: s.selected, picks: s.picks });
 const capped = (list: Snapshot[], item: Snapshot) => [...list, item].slice(-HISTORY);
 function pruneFlags(theme: Theme, flags: ReadonlySet<string>) {
   const ids = new Set(theme.layers.map(l => l.id));
@@ -121,7 +143,7 @@ export function edit(fn: (d: Draft) => void, key = '') {
   const s = get(), now = performance.now();
   const merge = !!key && mergeKey === key && now - mergeAt <= MERGE_MS;
   mergeKey = key; mergeAt = now;
-  const d: Draft = { theme: clone(s.theme), assets: new Map(s.assets), selected: s.selected, sample: { ...s.sample } };
+  const d: Draft = { theme: clone(s.theme), assets: new Map(s.assets), selected: s.selected, picks: [...s.picks], sample: { ...s.sample } };
   fn(d);
   const used = referenced(d.theme);
   for (const path of [...d.assets.keys()]) if (!used.has(path)) d.assets.delete(path);
@@ -129,13 +151,18 @@ export function edit(fn: (d: Draft) => void, key = '') {
     ...d, dirty: true,
     hidden: pruneFlags(d.theme, s.hidden), locked: pruneFlags(d.theme, s.locked),
     history: merge ? s.history : capped(s.history, snapshot(s)), future: merge ? s.future : [],
-    ...analyze(d.theme, d.assets),
+    ...analyzeChange(s, d.theme, d.assets, d.picks, d.sample),
   });
 }
 function restore(to: Snapshot, history: Snapshot[], future: Snapshot[]) {
   const s = get(), theme = clone(to.theme);
   mergeKey = '';
-  set({ theme, assets: to.assets, selected: to.selected, history, future, dirty: true, hidden: pruneFlags(theme, s.hidden), locked: pruneFlags(theme, s.locked), ...analyze(theme, to.assets) });
+  // Keep the live preview on unrelated undo steps. Adding or removing choices changes their indices.
+  const changed = theme.options?.length !== s.theme.options?.length ||
+    theme.options?.some((o, i) => o.choices.length !== s.theme.options?.[i].choices.length);
+  set({ theme, assets: to.assets, selected: to.selected, history, future, dirty: true,
+    hidden: pruneFlags(theme, s.hidden), locked: pruneFlags(theme, s.locked),
+    ...analyzeChange(s, theme, to.assets, changed ? to.picks : s.picks) });
 }
 export function undo() {
   const s = get(); if (!s.history.length) return;
@@ -153,20 +180,20 @@ export interface DragSession { before: Snapshot }
 export function beginDrag(): DragSession { return { before: snapshot() }; }
 /* Recomputes the dragged state from the pre-drag snapshot, so rounding never accumulates. Returns whether anything changed. */
 export function dragTo(session: DragSession, fn: (d: Draft) => void): boolean {
-  const s = get(), d: Draft = { theme: clone(session.before.theme), assets: new Map(session.before.assets), selected: s.selected, sample: s.sample };
+  const s = get(), d: Draft = { theme: clone(session.before.theme), assets: new Map(session.before.assets), selected: s.selected, picks: [...s.picks], sample: s.sample };
   fn(d);
-  set({ theme: d.theme, assets: d.assets });
+  set({ theme: d.theme, assets: d.assets, current: variant(d.theme, s.picks) });
   return JSON.stringify(d.theme) !== JSON.stringify(session.before.theme) || d.assets.size !== session.before.assets.size || [...d.assets].some(([k, v]) => session.before.assets.get(k) !== v);
 }
 export function endDrag(session: DragSession, moved: boolean) {
   const s = get();
   mergeKey = '';
-  if (moved) set({ dirty: true, history: capped(s.history, session.before), future: [], ...analyze(s.theme, s.assets) });
-  else set({ theme: session.before.theme, assets: session.before.assets });
+  if (moved) set({ dirty: true, history: capped(s.history, session.before), future: [], ...analyze(s.theme, s.assets, s.picks) });
+  else set({ theme: session.before.theme, assets: session.before.assets, current: variant(session.before.theme, s.picks) });
 }
 
 /* ---------- project lifecycle ---------- */
-export function load(project: Project, message?: string) {
+export function load(project: { theme: StudioTheme; assets: Assets }, message?: string) {
   const theme = project.theme;
   let selected = theme.layers.findIndex(l => l.type === 'text');
   if (selected < 0 && theme.layers.length) selected = 0;
@@ -311,6 +338,59 @@ export function setBinding(index: number, target: BindTarget, binding: Binding |
   }, key);
 }
 
+/* ---------- theme options ---------- */
+export const visible = (s: StudioState, layer: StudioLayer) => !s.hidden.has(layer.id) && shown(layer, s.theme.options, s.picks);
+
+export function pickChoice(i: number, j: number) {
+  const s = get(), picks = [...s.picks];
+  picks[i] = j;
+  set(analyzeChange(s, s.theme, s.assets, picks));
+}
+
+export function removeOption(i: number) {
+  const { theme } = get(), option = theme.options?.[i];
+  if (!option) return;
+  const source = 'option.' + option.id;
+  if (theme.layers.some(l => l.show?.source === source) || theme.data?.some(d => d.url.includes('{' + source + '}'))) {
+    notify('Remove this option from layer rules and data URLs first.', true);
+    return;
+  }
+  edit(d => {
+    d.theme.options!.splice(i, 1);
+    d.picks.splice(i, 1);
+    if (!d.theme.options!.length) delete d.theme.options;
+  });
+}
+export function removeChoice(i: number, j: number) {
+  const { theme } = get(), option = theme.options?.[i], choice = option?.choices[j];
+  if (!option || !choice || option.choices.length <= 1) return;
+  if (theme.layers.some(l => l.show?.source === 'option.' + option.id && l.show.in.includes(choice.value))) {
+    notify('Remove this choice from layer rules first.', true);
+    return;
+  }
+  edit(d => {
+    d.theme.options![i].choices.splice(j, 1);
+    if (d.picks[i] === j) d.picks[i] = 0;
+    else if (d.picks[i] > j) d.picks[i]--;
+  });
+}
+export function renameOption(i: number, id: string) {
+  edit(({ theme }) => {
+    const o = theme.options![i], from = 'option.' + o.id, to = 'option.' + id;
+    for (const l of theme.layers) if (l.show?.source === from) l.show.source = to;
+    for (const s of theme.data ?? []) s.url = s.url.replaceAll('{' + from + '}', '{' + to + '}');
+    o.id = id;
+  });
+}
+export function renameChoice(i: number, j: number, value: string) {
+  edit(({ theme }) => {
+    const o = theme.options![i], choice = o.choices[j];
+    for (const l of theme.layers) if (l.show?.source === 'option.' + o.id)
+      l.show.in = l.show.in.map(v => v === choice.value ? value : v);
+    choice.value = value;
+  });
+}
+
 /* ---------- data sources ---------- */
 export function addSource() {
   const list = sources(); if (list.length >= MAX_SOURCES) return;
@@ -347,10 +427,12 @@ export function setSample(key: string, value: string) {
 }
 /* Fills preview values from the live URL. Returns how many fields were found. */
 export async function fetchSample(i: number): Promise<number> {
-  const s = sources()[i]; if (!s) throw Error('Unknown data source.');
+  const s = get().current.data?.[i]; if (!s) throw Error('Unknown data source.');
+  if (s.url.includes('{option.')) throw Error('Check the option placeholders.');
   const response = await fetch(s.url, { cache: 'no-store' });
   if (!response.ok) throw Error('The server answered ' + response.status + '.');
   const json: unknown = await response.json();
+  if (get().current.data?.[i]?.url !== s.url) throw Error('The preview URL changed. Fetch again.');
   const sample = { ...get().sample };
   let found = 0;
   for (const f of s.fields) {

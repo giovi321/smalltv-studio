@@ -1,3 +1,4 @@
+import { Options } from './Options';
 import * as S from '../store/studio';
 import { useStudio } from '../store/studio';
 import { ColorInput, Segmented } from './controls';
@@ -18,7 +19,8 @@ function Meter({ label, value, max, text, warn = 0.8 }: { label: string; value: 
 
 export function ThemeTab() {
   const meta = useStudio(s => s.theme.theme), spec = useStudio(s => s.theme.spec), background = useStudio(s => s.theme.display.background);
-  const b = S.budget(useStudio(s => s.theme), useStudio(s => s.packed));
+  const current = useStudio(s => s.current);
+  const b = S.budget(current, useStudio(s => s.packed));
   const input = (key: MetaKey) => {
     const [, label, max] = META.find(m => m[0] === key)!;
     return (
@@ -46,8 +48,9 @@ export function ThemeTab() {
         <p className="hint">{spec === 2
           ? 'Spec 2 needs smalltv-mod firmware that reads it. Images are stored compressed (STI2) when that is smaller.'
           : 'Spec 1 works on every firmware that reads themes. Images are stored uncompressed (STI1).'}</p>
-        <p className="hint">The ID becomes the file name on the device: <code>/themes/{meta.id || '…'}.stheme</code></p>
+        <p className="hint">The ID becomes the file name on the device: <code>/themes/{current.theme.id || '…'}.stheme</code></p>
       </div>
+      <Options />
       <div className="panel-heading spaced"><h2>Budget</h2></div>
       <div className="budget">
         <Meter label="Package" value={b.packageBytes ?? 0} max={b.packageMax} text={b.packageBytes == null ? 'fix issues to measure' : kib(b.packageBytes) + ' / 3 MiB'} />

@@ -23,7 +23,7 @@ interface Checked { host: string; kind: D.Transport; themes: D.InstalledTheme[];
 
 export function SendDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null), hostInput = useRef<HTMLInputElement>(null), userInput = useRef<HTMLInputElement>(null);
-  const theme = useStudio(s => s.theme), packed = useStudio(s => s.packed);
+  const theme = useStudio(s => s.current), packed = useStudio(s => s.packed);
   const [host, setHost] = useState(recall), [user, setUser] = useState(''), [pass, setPass] = useState(''), [authOpen, setAuthOpen] = useState(false);
   const [activate, setActivate] = useState(true), [replace, setReplace] = useState(false);
   const [kind, setKind] = useState<D.Transport | null>(null), [device, setDevice] = useState<DeviceView | null>(null);
@@ -87,7 +87,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
     if (s.problems.length || !s.packed) { say('Fix the listed issues before sending.', 'error'); return; }
     setRunning(true); say(null); resetSteps(false);
     try {
-      const bytes = s.packed, id = s.theme.theme.id;
+      const bytes = s.packed, id = s.current.theme.id;
       const target = await check();
       if (!target) return;
       const existing = target.themes.find(t => t.id === id);
@@ -120,7 +120,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
       } else mark('activate', 'skip', 'Left as is');
       if (target.kind === 'relay') {
         await check({ quiet: true, showSteps: false });   // refresh the TV summary before announcing the result
-        say(<span><strong>{activate ? 'Done. ' : 'Installed. '}</strong>{activate ? 'The TV now shows “' + s.theme.theme.name + '”.' : 'Choose it on the TV under Display → Theme clocks.'}</span>, 'success');
+        say(<span><strong>{activate ? 'Done. ' : 'Installed. '}</strong>{activate ? 'The TV now shows “' + s.current.theme.name + '”.' : 'Choose it on the TV under Display → Theme clocks.'}</span>, 'success');
       } else {
         const url = 'http://' + target.host + '/';
         say(<span><strong>Sent. </strong>The browser cannot confirm it, and smalltv-mod 3.2.1 and newer refuses a send from a web page. Open the TV’s page to check: <a href={url} target="_blank" rel="noopener">{url}</a>. If the theme is not there, start the editor with <code>python3 serve.py</code> and send again.</span>, 'success');
