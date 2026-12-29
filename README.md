@@ -58,7 +58,7 @@ Press `?` in the editor for the keyboard shortcuts.
 
 One Studio project can export up to 16 ordinary themes. For example, to offer a 12 or 24 hour clock and a choice of temperature units:
 
-1. Under **Theme → Options**, click **Add option** twice. Edit the suggested Clock and Temperature options as needed. Each option has an ID, a name and up to four choices. The label appears in the preview selector. The value goes into URLs and file names.
+1. Under **Theme → Options**, click **Add option** twice. Edit the suggested Clock and Temperature options as needed. Each option has an ID, a name and up to four choices. Labels appear in the preview selectors and in the theme name on the TV (for example, `Weather 24 hours, Celsius`). Values go into theme IDs, URLs and file names.
 2. Select **Spec 2** for `{AMPM}`. Create two text layers with `{HH}:{MM}` and `{hh}:{MM} {AMPM}`. In **Variant visibility**, select **Clock** and check the matching choice on each layer. Other layers appear in every variant by default.
 3. In **Data**, use `temperature_unit={option.unit}` in a URL that accepts `celsius` and `fahrenheit`. Each resolved URL must fit in 200 bytes. Changing the unit selects a different URL. Fetch or enter a new preview value for that URL.
 4. Pick a combination above the preview. **Export .stheme**, **Send to TV**, the manifest and the source folder all use that combination. **All variants** in the export menu downloads a ZIP containing every combination. A base ID of `weather` gives IDs such as `weather-12-celsius`. Keep the full IDs within 48 characters.

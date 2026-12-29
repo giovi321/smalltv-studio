@@ -24,9 +24,13 @@ export function shown(layer: StudioLayer, options: Option[] = [], picks: number[
 export function variant(project: StudioTheme, picks: number[] = []): Theme {
   if (!project.options?.length) return project;
   const { options, ...theme } = project;
-  const values = options.map((o, i) => o.choices[picks[i] ?? 0].value);
-  const suffix = values.join('-');
-  theme.theme = { ...theme.theme, id: theme.theme.id + '-' + suffix, name: theme.theme.name + ' ' + suffix };
+  const choices = options.map((o, i) => o.choices[picks[i] ?? 0]);
+  const values = choices.map(c => c.value);
+  theme.theme = {
+    ...theme.theme,
+    id: theme.theme.id + '-' + values.join('-'),
+    name: theme.theme.name + ' ' + choices.map(c => c.label).join(', '),
+  };
   theme.layers = theme.layers.filter(l => shown(l, options, picks)).map(({ show, ...layer }) => layer);
   if (theme.data) theme.data = theme.data.map(source => ({
     ...source, url: source.url.replace(/\{option\.([^{}]+)\}/g, (token, id) => values[options.findIndex(o => o.id === id)] ?? token),

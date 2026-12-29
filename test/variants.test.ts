@@ -13,6 +13,9 @@ describe('Studio theme options', () => {
     for (const [file, bytes] of files) {
       const { theme } = C.unpack(bytes);
       expect(file).toBe(theme.theme.id + '.stheme');
+      const clock = file.includes('-24-') ? '24 hours' : '12 hours';
+      const unit = file.includes('celsius') ? 'Celsius' : 'Fahrenheit';
+      expect(theme.theme.name).toBe('Weather ' + clock + ', ' + unit);
       expect(theme.layers.map(l => l.id)).toEqual([file.includes('-24-') ? 'day' : 'half', 'temp']);
       expect(theme.data![0].url).toBe('http://example.invalid/?unit=' + (file.includes('celsius') ? 'celsius' : 'fahrenheit'));
       expect(JSON.stringify(theme)).not.toMatch(/"options"|"show"|\{option\./);
@@ -126,6 +129,7 @@ describe('Studio theme options', () => {
     S.edit(d => { for (const l of d.theme.layers) delete l.show; });
     S.removeOption(0);
     expect(state().current.theme.id).toBe('weather-fahrenheit');
+    expect(state().current.theme.name).toBe('Weather Fahrenheit');
     S.undo();
     expect(state().current.theme.id).toBe('weather-24-fahrenheit');
     S.redo();
